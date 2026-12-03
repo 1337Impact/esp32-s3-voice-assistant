@@ -1,0 +1,445 @@
+<title>Assistant OLED Screens</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Silkscreen&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+/* Layout: intro + live state flow, then a grid of screen cards (pixel-true 128x64 mockups),
+   then the zones/rules that the firmware will follow. Tokens follow the Hardware Lab catalog. */
+:root {
+  --bg: #f4f3ef; --surface: #ffffff; --stage: #ecebe5; --ink: #1b1d21; --muted: #6b6e76;
+  --line: #dddbd3; --accent: #d9480f; --accent-soft: #fde4d7;
+  --pcb: #183a5a; --pcb-edge: #0f2840; --pin: #c9a227;
+  --oled-on: #eef4ff; --oled-off: #07080b; --glass: #0b0d12;
+  --font-ui: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121316; --surface: #1b1d22; --stage: #24272e; --ink: #ecedf0; --muted: #9a9ea8;
+  --line: #2e3139; --accent: #ff8a4c; --accent-soft: #3a2418;
+  --pcb: #1c4166; --pcb-edge: #12304d; --pin: #c9a227;
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #121316; --surface: #1b1d22; --stage: #24272e; --ink: #ecedf0; --muted: #9a9ea8;
+  --line: #2e3139; --accent: #ff8a4c; --accent-soft: #3a2418;
+  --pcb: #1c4166; --pcb-edge: #12304d; --pin: #c9a227;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font-ui);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 28px; }
+header { display: grid; gap: 6px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+h1 { margin: 0; font-size: clamp(24px, 4vw, 32px); letter-spacing: -.02em; text-wrap: balance; }
+h2 { margin: 0 0 12px; font-size: 18px; letter-spacing: -.01em; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); max-width: 70ch; }
+.mono { font-family: var(--font-mono); }
+
+/* Hero: one big live display cycling through a real question */
+.hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: center;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+@media (max-width: 760px) { .hero { grid-template-columns: 1fr; } }
+.flow { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.flow li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: baseline; padding: 6px 10px; border-radius: 8px; color: var(--muted); font-size: 14px; transition: background .2s, color .2s; }
+.flow li b { color: var(--ink); font-weight: 600; }
+.flow li .n { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.flow li.on { background: var(--accent-soft); color: var(--ink); }
+.flow li.on .n { color: var(--accent); font-weight: 600; }
+
+/* OLED module */
+.module { background: var(--pcb); border: 2px solid var(--pcb-edge); border-radius: 10px; padding: 26px 12px 14px; position: relative; max-width: 100%; }
+.module .pins { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; }
+.module .pins span { display: grid; justify-items: center; gap: 2px; font: 600 8px/1 var(--font-mono); color: #d7e3f0; letter-spacing: .04em; }
+.module .pins span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--pin); box-shadow: inset 0 0 0 2px #7a6212; }
+.glass { background: var(--glass); border-radius: 4px; padding: 6px 6px; box-shadow: inset 0 0 0 1px #000, 0 1px 0 rgba(255,255,255,.06); }
+canvas.oled { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 2px; }
+.hero .module { padding: 30px 16px 18px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 20px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.card h3 { margin: 0; font-size: 15px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.card h3 .when { font: 500 11px/1.2 var(--font-mono); color: var(--muted); text-align: right; }
+.card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+
+.zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; }
+.panel ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; font-size: 14px; }
+.panel p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.k { font-family: var(--font-mono); font-weight: 600; white-space: nowrap; }
+code { font-family: var(--font-mono); font-size: 13px; background: var(--stage); border-radius: 4px; padding: 1px 5px; }
+.note { font-size: 13px; color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Hardware Lab · voice-assistant · display proposal</div>
+    <h1>Assistant OLED Screens</h1>
+    <p class="lede">What the 0.96" OLED (128 × 64 pixels, white) would show at each step. Every mockup below is drawn at the panel's real resolution, one square per pixel, so what fits here fits on the glass. Text uses pixel fonts close to U8g2's built-in ones.</p>
+  </header>
+
+  <section class="hero" aria-label="Live walkthrough">
+    <div class="module" aria-hidden="true">
+      <div class="pins"><span>GND</span><span>VCC</span><span>SCL</span><span>SDA</span></div>
+      <div class="glass"><canvas class="oled" id="hero" width="768" height="384"></canvas></div>
+    </div>
+    <div>
+      <h2>One question, start to finish</h2>
+      <ol class="flow" id="flow">
+        <li data-s="idle"><span class="n">1</span><span><b>Ready.</b> Clock, Wi-Fi and volume.</span></li>
+        <li data-s="listen"><span class="n">2</span><span><b>Listening</b> while you hold BOOT. Live mic level.</span></li>
+        <li data-s="think"><span class="n">3</span><span><b>Thinking.</b> Request sent, waiting for the model.</span></li>
+        <li data-s="tool"><span class="n">4</span><span><b>Using a tool.</b> Which one, and for what.</span></li>
+        <li data-s="weather"><span class="n">5</span><span><b>Speaking</b> with a result card for the tool.</span></li>
+        <li data-s="speak"><span class="n">6</span><span><b>Speaking</b> a plain answer: the words scroll as they're said.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>Every screen</h2>
+    <div class="grid" id="cards"></div>
+  </section>
+
+  <div class="zones">
+    <section class="panel">
+      <h2>Layout rules</h2>
+      <table>
+        <thead><tr><th>Zone</th><th>Pixels</th><th>Shows</th></tr></thead>
+        <tbody>
+          <tr><td class="k">Status bar</td><td>rows 0–8</td><td>Wi-Fi bars, current step or time, volume. Always on top so you can glance at it.</td></tr>
+          <tr><td class="k">Divider</td><td>row 10</td><td>Dotted line.</td></tr>
+          <tr><td class="k">Main</td><td>rows 12–63</td><td>One thing at a time: the clock, the mic level, a tool card or the reply text.</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section class="panel">
+      <h2>Keeping the panel healthy</h2>
+      <ul>
+        <li>OLEDs burn in. After 1 minute of idle the clock dims; after 5 minutes the screen turns off.</li>
+        <li>BOOT, a timer or a reply wakes it instantly.</li>
+        <li>The clock moves a pixel or two every minute so no pixel stays lit for days.</li>
+        <li>Brightness drops at night (22:00–07:00).</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Wiring and code</h2>
+      <p>The OLED shares nothing with the audio pins.</p>
+      <ul>
+        <li><code>SDA</code> → GPIO8, <code>SCL</code> → GPIO9, <code>VCC</code> → 3V3, <code>GND</code> → GND. All on the left header next to the existing wires.</li>
+        <li>U8g2 library, full-frame buffer (1 KB), redrawn about 10 times a second from the main loop.</li>
+        <li>I2C at 400 kHz: one full frame takes about 25 ms.</li>
+      </ul>
+    </section>
+  </div>
+  <p class="note">Example content only: the weather numbers, reply text and timer are made up to show layout.</p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var W = 128, H = 64, S = 6; // panel pixels, display scale
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var css = getComputedStyle(document.documentElement);
+  var ON = (css.getPropertyValue("--oled-on") || "#eef4ff").trim();
+  var OFF = (css.getPropertyValue("--oled-off") || "#07080b").trim();
+
+  // ---------- 1-bit framebuffer drawn with canvas, then thresholded ----------
+  var work = document.createElement("canvas"); work.width = W; work.height = H;
+  var wc = work.getContext("2d", { willReadFrequently: true });
+  var FONTS = { s: "8px Silkscreen, monospace", m: "8px 'Press Start 2P', monospace", b: "16px 'Press Start 2P', monospace" };
+  var inverts = [];
+
+  var g = {
+    clear: function () { wc.fillStyle = "#000"; wc.fillRect(0, 0, W, H); inverts = []; },
+    fill: function (x, y, w, h) { wc.fillStyle = "#fff"; wc.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
+    px: function (x, y) { this.fill(x, y, 1, 1); },
+    rect: function (x, y, w, h) { this.fill(x, y, w, 1); this.fill(x, y + h - 1, w, 1); this.fill(x, y, 1, h); this.fill(x + w - 1, y, 1, h); },
+    dots: function (x, y, w) { for (var i = 0; i < w; i += 2) this.px(x + i, y); },
+    width: function (s, f) { wc.font = FONTS[f || "s"]; return Math.round(wc.measureText(s).width); },
+    text: function (s, x, y, f, align) {
+      wc.font = FONTS[f || "s"]; wc.fillStyle = "#fff"; wc.textBaseline = "top";
+      var w = wc.measureText(s).width;
+      if (align === "center") x = Math.round(x - w / 2);
+      if (align === "right") x = Math.round(x - w);
+      wc.fillText(s, Math.round(x), Math.round(y));
+      return w;
+    },
+    icon: function (rows, x, y) {
+      for (var r = 0; r < rows.length; r++) for (var c = 0; c < rows[r].length; c++) if (rows[r][c] === "#") this.px(x + c, y + r);
+    },
+    invert: function (x, y, w, h) { inverts.push([x, y, w, h]); },
+    wrap: function (str, maxW, f) {
+      var words = str.split(" "), lines = [], cur = "";
+      for (var i = 0; i < words.length; i++) {
+        var t = cur ? cur + " " + words[i] : words[i];
+        if (this.width(t, f) > maxW && cur) { lines.push(cur); cur = words[i]; } else cur = t;
+      }
+      if (cur) lines.push(cur);
+      return lines;
+    }
+  };
+
+  var I = {
+    spk: ["...#....", "..##.#..", "####..#.", "####..#.", "####..#.", "..##.#..", "...#...."],
+    mic: ["..###..", "..###..", "..###..", "#.###.#", "#.....#", ".#...#.", "..###..", "...#...", "..###.."],
+    clock: ["..#####..", ".#.....#.", "#...#...#", "#...#...#", "#...###.#", "#.......#", "#.......#", ".#.....#.", "..#####.."],
+    x: ["##.....##", ".##...##.", "..##.##..", "...###...", "..##.##..", ".##...##.", "##.....##"],
+    find: ["..###....", ".#...#...", "#.....#..", "#.....#..", "#.....#..", ".#...#...", "..####...", "......##.", ".......##"],
+    rain: ["......####......", "....##....##....", "..##........#...", ".#...........##.", "#..............#", "#..............#", ".##############.", "................", "..#...#...#...#.", ".#...#...#...#..", "................", "...#...#...#...."],
+    btn: [".#####.", "#.....#", "#.###.#", "#.###.#", "#.....#", ".#####."],
+    check: ["......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."]
+  };
+
+  function wifi(x, y) { for (var i = 0; i < 4; i++) g.fill(x + i * 2, y + 6 - (i * 2 + 1), 1, i * 2 + 2); }
+  function status(center, vol) {
+    wifi(0, 0);
+    if (center) g.text(center, 64, 1, "s", "center");
+    g.icon(I.spk, 102, 0);
+    g.text(String(vol == null ? 70 : vol), 127, 1, "s", "right");
+    g.dots(0, 10, 128);
+  }
+  function bar(x, y, w, h, frac) { g.rect(x, y, w, h); g.fill(x + 2, y + 2, Math.max(0, Math.round((w - 4) * frac)), h - 4); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+  // ---------- screens ----------
+  var levels = []; for (var k = 0; k < 41; k++) levels.push(0);
+  var lastLevelT = -1;
+  var reply = "Tomorrow in Paris expect light rain, with a high of 12 and a low of 6 degrees. Take an umbrella.";
+  var answer = "The Eiffel Tower is about 330 metres tall, roughly as high as an 81 storey building.";
+
+  var SCREENS = {
+    boot: { title: "Starting up", when: "power on", desc: "Joining Wi-Fi, then setting the clock. Shows which step is slow if something hangs.",
+      draw: function (t) {
+        g.text("VOICE ASSISTANT", 64, 4, "s", "center");
+        g.dots(0, 14, 128);
+        g.text("WI-FI", 2, 20, "s"); g.text("CONNECTED", 126, 20, "s", "right");
+        g.text("CLOCK", 2, 31, "s");
+        var p = (t % 2.4) / 2.4; if (p < .6) g.text(".".repeat(1 + Math.floor(t * 3) % 3), 126, 31, "s", "right"); else g.text("21:42", 126, 31, "s", "right");
+        g.text("OPENROUTER", 2, 42, "s"); g.text("KEY OK", 126, 42, "s", "right");
+        bar(2, 54, 124, 8, Math.min(1, .55 + p * .45));
+      } },
+    idle: { title: "Ready", when: "idle", desc: "Big clock and date. The bottom line shows a running timer, or the push-to-talk hint when there is none.",
+      draw: function (t) {
+        status("", 70);
+        var colon = reduce || Math.floor(t * 2) % 2 === 0 ? ":" : " ";
+        g.text("21" + colon + "42", 64, 15, "b", "center");
+        g.text("SUN 29 NOV", 64, 35, "s", "center");
+        g.icon(I.btn, 22, 52); g.text("HOLD BOOT TO TALK", 32, 52, "s");
+      } },
+    idleTimer: { title: "Ready, timer running", when: "idle + timer", desc: "Same as Ready, with the nearest timer counting down on the bottom line.",
+      draw: function (t) {
+        status("", 70);
+        g.text("21:42", 64, 15, "b", "center");
+        g.text("SUN 29 NOV", 64, 35, "s", "center");
+        var left = 492 - Math.floor(reduce ? 0 : t) % 492;
+        g.invert(0, 50, 128, 14);
+        g.icon(I.clock, 4, 52);
+        g.text("PASTA", 18, 53, "s"); g.text(pad(Math.floor(left / 60)) + ":" + pad(left % 60), 124, 53, "s", "right");
+      } },
+    listen: { title: "Listening", when: "BOOT held", desc: "Live mic level so you can see it hears you, plus how much of the 15 s limit you've used.",
+      draw: function (t) {
+        status("LISTENING", 70);
+        if (lastLevelT !== Math.floor(t * 12)) {
+          lastLevelT = Math.floor(t * 12);
+          var speech = Math.max(0, Math.sin(t * 2.1)) * .8 + Math.max(0, Math.sin(t * 5.3 + 1)) * .3;
+          levels.shift(); levels.push(Math.min(1, speech * (0.45 + Math.random() * .55)));
+        }
+        g.icon(I.mic, 2, 26);
+        for (var i = 0; i < levels.length; i++) { var h = Math.max(1, Math.round(levels[i] * 15)); g.fill(13 + i * 3, 33 - h, 2, h * 2); }
+        var sec = reduce ? 2.4 : (t % 6);
+        g.text(sec.toFixed(1) + "S", 2, 54, "s");
+        bar(26, 53, 100, 9, sec / 15);
+      } },
+    think: { title: "Thinking", when: "waiting for reply", desc: "Bouncing dots while the request is on its way. The small line says what was sent.",
+      draw: function (t) {
+        status("THINKING", 70);
+        for (var i = 0; i < 3; i++) { var up = reduce ? 0 : Math.max(0, Math.sin(t * 6 - i * .9)) * 6; g.fill(50 + i * 12, 30 - up, 5, 5); }
+        g.text("48 KB SENT", 64, 44, "s", "center");
+        g.text("3 TURNS REMEMBERED", 64, 54, "s", "center");
+      } },
+    tool: { title: "Using a tool", when: "tool call", desc: "Which tool the model picked and what it asked for. Web searches show the query.",
+      draw: function (t) {
+        status("TOOL", 70);
+        g.icon(I.rain, 2, 15);
+        g.text("WEATHER", 22, 15, "m");
+        g.text("PARIS, TOMORROW", 22, 26, "s");
+        var x = reduce ? 40 : Math.round(((t * 60) % 140) - 20);
+        g.rect(2, 41, 124, 7); g.fill(Math.max(4, x), 43, Math.min(24, 124 - Math.max(4, x)), 3);
+        g.text("OPEN-METEO", 2, 54, "s"); g.text("0.6 S", 126, 54, "s", "right");
+      } },
+    search: { title: "Web search", when: "tool call", desc: "The search question, word-wrapped, while the search model works.",
+      draw: function (t) {
+        status("SEARCHING", 70);
+        g.icon(I.find, 2, 15);
+        var lines = g.wrap("WHO WON THE LAST FORMULA 1 RACE?", 112, "s");
+        for (var i = 0; i < Math.min(3, lines.length); i++) g.text(lines[i], 14, 15 + i * 9, "s");
+        var x = reduce ? 40 : Math.round(((t * 60) % 140) - 20);
+        g.rect(2, 45, 124, 7); g.fill(Math.max(4, x), 47, Math.min(24, 124 - Math.max(4, x)), 3);
+        g.text("~$0.0015", 126, 55, "s", "right");
+      } },
+    weather: { title: "Weather card", when: "speaking a weather answer", desc: "The numbers stay on screen while the answer is spoken, so you can glance back at them.",
+      draw: function (t) {
+        status("SPEAKING", 70);
+        g.icon(I.rain, 2, 15);
+        g.text("PARIS", 22, 14, "m");
+        g.text("MON 30 NOV", 22, 24, "s");
+        g.text("12°", 2, 36, "b");
+        g.text("/6°", 52, 44, "s");
+        g.text("RAIN 60%", 126, 37, "s", "right");
+        g.text("WIND 18", 126, 47, "s", "right");
+        var x = reduce ? 128 : Math.round((t * 30) % 128);
+        g.fill(0, 62, x, 2);
+      } },
+    speak: { title: "Speaking", when: "reply playing", desc: "The reply's words appear as they're spoken and scroll up. The thin bar at the bottom shows playback.",
+      draw: function (t) {
+        status("CEDAR", 70);
+        var words = answer.split(" ");
+        var shown = reduce ? words.length : Math.min(words.length, Math.floor((t % 9) * 2.6) + 1);
+        var lines = g.wrap(words.slice(0, shown).join(" ").toUpperCase(), 124, "s");
+        var start = Math.max(0, lines.length - 5);
+        for (var i = start; i < lines.length; i++) g.text(lines[i], 2, 13 + (i - start) * 9, "s");
+        g.fill(0, 62, Math.round(128 * shown / words.length), 2);
+      } },
+    volume: { title: "Volume change", when: "after set_volume", desc: "Shown for 2 seconds whenever the volume changes, by voice or later by a button.",
+      draw: function (t) {
+        status("VOLUME", 70);
+        g.icon(I.spk, 4, 22);
+        var v = reduce ? 7 : 4 + Math.floor((t * 1.5) % 4);
+        for (var i = 0; i < 10; i++) { var h = 6 + i * 2, x = 18 + i * 9; if (i < v) g.fill(x, 36 - h, 6, h); else g.rect(x, 36 - h, 6, h); }
+        g.text(v * 10 + "%", 64, 44, "b", "center");
+      } },
+    timer: { title: "Timer set", when: "after set_timer", desc: "Confirms the label and length for a few seconds, then the clock screen takes over with the countdown.",
+      draw: function (t) {
+        status("TIMER", 70);
+        g.icon(I.clock, 2, 15); g.text("PASTA", 15, 16, "s");
+        var left = 540 - Math.floor(reduce ? 1 : t) % 540;
+        g.text(pad(Math.floor(left / 60)) + ":" + pad(left % 60), 64, 28, "b", "center");
+        bar(2, 50, 124, 8, left / 540);
+      } },
+    ring: { title: "Timer done", when: "timer ends", desc: "The whole screen flashes with the chime, then the spoken announcement plays.",
+      draw: function (t) {
+        g.icon(I.clock, 59, 6);
+        g.text("TIMER DONE", 64, 22, "m", "center");
+        g.text("PASTA · 9 MIN", 64, 36, "s", "center");
+        g.icon(I.btn, 30, 52); g.text("BOOT TO DISMISS", 40, 52, "s");
+        if (!reduce && Math.floor(t * 2) % 2 === 0) g.invert(0, 0, 128, 64);
+      } },
+    error: { title: "Something went wrong", when: "request failed", desc: "Says what failed in plain words and what to do. The serial log keeps the technical detail.",
+      draw: function (t) {
+        status("ERROR", 70);
+        g.icon(I.x, 2, 16);
+        g.text("NO REPLY", 16, 16, "m");
+        g.text("OPENROUTER DID NOT", 2, 30, "s");
+        g.text("ANSWER IN 30 S", 2, 39, "s");
+        g.icon(I.btn, 2, 52); g.text("HOLD BOOT TO RETRY", 12, 52, "s");
+      } }
+  };
+
+  var CARD_ORDER = ["boot", "idle", "idleTimer", "listen", "think", "tool", "search", "weather", "speak", "volume", "timer", "ring", "error"];
+  var HERO_ORDER = [["idle", 3], ["listen", 3.5], ["think", 2], ["tool", 2.5], ["weather", 4], ["speak", 5]];
+
+  // ---------- render one screen into a display canvas ----------
+  var grid = document.createElement("canvas"); grid.width = W * S; grid.height = H * S;
+  (function () {
+    var c = grid.getContext("2d"); c.fillStyle = "rgba(0,0,0,.55)";
+    for (var x = 0; x < W; x++) c.fillRect(x * S + S - 1, 0, 1, H * S);
+    for (var y = 0; y < H; y++) c.fillRect(0, y * S + S - 1, W * S, 1);
+  })();
+  var small = document.createElement("canvas"); small.width = W; small.height = H;
+  var sc = small.getContext("2d");
+  var onRGB = hex(ON);
+  function hex(h) { h = h.replace("#", ""); return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)]; }
+
+  function render(canvas, key, t) {
+    g.clear();
+    SCREENS[key].draw(t);
+    var src = wc.getImageData(0, 0, W, H).data;
+    var out = sc.createImageData(W, H), d = out.data;
+    var bits = new Uint8Array(W * H);
+    for (var i = 0; i < W * H; i++) bits[i] = src[i * 4] > 110 ? 1 : 0;
+    inverts.forEach(function (r) {
+      for (var y = r[1]; y < r[1] + r[3]; y++) for (var x = r[0]; x < r[0] + r[2]; x++) if (x >= 0 && x < W && y >= 0 && y < H) bits[y * W + x] ^= 1;
+    });
+    for (i = 0; i < W * H; i++) {
+      if (bits[i]) { d[i * 4] = onRGB[0]; d[i * 4 + 1] = onRGB[1]; d[i * 4 + 2] = onRGB[2]; d[i * 4 + 3] = 255; }
+      else { d[i * 4 + 3] = 0; }
+    }
+    sc.putImageData(out, 0, 0);
+    var c = canvas.getContext("2d");
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = OFF; c.fillRect(0, 0, canvas.width, canvas.height);
+    c.save(); c.globalAlpha = .45; c.filter = "blur(4px)"; c.drawImage(small, 0, 0, canvas.width, canvas.height); c.restore();
+    c.drawImage(small, 0, 0, canvas.width, canvas.height);
+    c.drawImage(grid, 0, 0, canvas.width, canvas.height);
+  }
+
+  // ---------- build cards ----------
+  var cards = document.getElementById("cards");
+  var cardCanvases = [];
+  CARD_ORDER.forEach(function (key) {
+    var s = SCREENS[key];
+    var el = document.createElement("article");
+    el.className = "card";
+    el.innerHTML = '<h3><span></span><span class="when"></span></h3>' +
+      '<div class="module" aria-hidden="true"><div class="pins"><span>GND</span><span>VCC</span><span>SCL</span><span>SDA</span></div>' +
+      '<div class="glass"><canvas class="oled" width="' + W * S + '" height="' + H * S + '"></canvas></div></div><p></p>';
+    el.querySelector("h3 span").textContent = s.title;
+    el.querySelector(".when").textContent = s.when;
+    el.querySelector("p").textContent = s.desc;
+    var cv = el.querySelector("canvas");
+    cv.setAttribute("role", "img");
+    cv.setAttribute("aria-label", s.title + " screen mockup");
+    cards.appendChild(el);
+    cardCanvases.push({ key: key, cv: cv, visible: true });
+  });
+
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { cardCanvases.forEach(function (c) { if (c.cv === e.target) c.visible = e.isIntersecting; }); });
+    });
+    cardCanvases.forEach(function (c) { io.observe(c.cv); });
+  }
+
+  var hero = document.getElementById("hero");
+  var flowItems = Array.prototype.slice.call(document.querySelectorAll("#flow li"));
+  var heroTotal = HERO_ORDER.reduce(function (a, b) { return a + b[1]; }, 0);
+  function heroState(t) {
+    var x = t % heroTotal;
+    for (var i = 0; i < HERO_ORDER.length; i++) { if (x < HERO_ORDER[i][1]) return [HERO_ORDER[i][0], x]; x -= HERO_ORDER[i][1]; }
+    return [HERO_ORDER[0][0], 0];
+  }
+
+  var t0 = performance.now(), lastFrame = 0, lastHero = "";
+  function frame(now) {
+    var t = (now - t0) / 1000;
+    if (now - lastFrame >= 90) {
+      lastFrame = now;
+      cardCanvases.forEach(function (c) { if (c.visible) render(c.cv, c.key, t); });
+      var hs = reduce ? ["speak", 0] : heroState(t);
+      render(hero, hs[0], hs[1] + (hs[0] === "speak" ? 0 : t));
+      if (hs[0] !== lastHero) {
+        lastHero = hs[0];
+        flowItems.forEach(function (li) { li.classList.toggle("on", li.dataset.s === hs[0]); });
+      }
+    }
+    if (!reduce) requestAnimationFrame(frame);
+  }
+
+  function start() { requestAnimationFrame(frame); }
+  start();
+  if (document.fonts && document.fonts.load) {
+    Promise.all([document.fonts.load("8px Silkscreen"), document.fonts.load("16px 'Press Start 2P'"), document.fonts.load("8px 'Press Start 2P'")])
+      .then(function () { if (reduce) requestAnimationFrame(frame); })
+      .catch(function () {});
+  }
+})();
+</script>

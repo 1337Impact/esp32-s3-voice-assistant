@@ -1,0 +1,13 @@
+# secrets — never commit
+secrets.h
+.env
+sdkconfig
+sdkconfig.old
+# build output
+build/
+managed_components/
+__pycache__/
+venv/
+.venv/
+*.pyc
+.DS_Store

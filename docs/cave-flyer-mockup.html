@@ -1,0 +1,493 @@
+<title>Cave Flyer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Silkscreen&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+/* Layout: playable device on the left (OLED + BOOT button), how-it-plays notes on the right,
+   then still frames of each game screen, then the firmware plan. Tokens follow Hardware Lab. */
+:root {
+  --bg: #f4f3ef; --surface: #ffffff; --stage: #ecebe5; --ink: #1b1d21; --muted: #6b6e76;
+  --line: #dddbd3; --accent: #d9480f; --accent-soft: #fde4d7;
+  --pcb: #183a5a; --pcb-edge: #0f2840; --pin: #c9a227; --case: #2a2d33; --case-edge: #1a1c20;
+  --oled-on: #eef4ff; --oled-off: #07080b; --glass: #0b0d12;
+  --font-ui: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121316; --surface: #1b1d22; --stage: #24272e; --ink: #ecedf0; --muted: #9a9ea8;
+  --line: #2e3139; --accent: #ff8a4c; --accent-soft: #3a2418;
+  --pcb: #1c4166; --pcb-edge: #12304d; --case: #33363d; --case-edge: #0f1013;
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #121316; --surface: #1b1d22; --stage: #24272e; --ink: #ecedf0; --muted: #9a9ea8;
+  --line: #2e3139; --accent: #ff8a4c; --accent-soft: #3a2418;
+  --pcb: #1c4166; --pcb-edge: #12304d; --case: #33363d; --case-edge: #0f1013;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font-ui);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 28px; }
+header { display: grid; gap: 6px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+h1 { margin: 0; font-size: clamp(24px, 4vw, 32px); letter-spacing: -.02em; text-wrap: balance; }
+h2 { margin: 0 0 12px; font-size: 18px; letter-spacing: -.01em; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); max-width: 70ch; }
+
+.play { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+@media (max-width: 800px) { .play { grid-template-columns: 1fr; } }
+
+.device { background: var(--case); border: 2px solid var(--case-edge); border-radius: 14px; padding: 14px; display: grid; gap: 14px; }
+.module { background: var(--pcb); border: 2px solid var(--pcb-edge); border-radius: 10px; padding: 26px 12px 14px; position: relative; }
+.module .pins { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; }
+.module .pins span { display: grid; justify-items: center; gap: 2px; font: 600 8px/1 var(--font-mono); color: #d7e3f0; letter-spacing: .04em; }
+.module .pins span::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--pin); box-shadow: inset 0 0 0 2px #7a6212; }
+.glass { background: var(--glass); border-radius: 4px; padding: 6px; box-shadow: inset 0 0 0 1px #000; }
+canvas.oled { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 2px; touch-action: none; }
+
+.controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.boot { display: inline-flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; color: #d7dbe2; font: 600 13px/1 var(--font-mono); letter-spacing: .08em; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
+.boot .cap { width: 58px; height: 58px; border-radius: 10px; background: #15171b; border: 2px solid #4a4e57; display: grid; place-items: center; box-shadow: 0 4px 0 #0b0c0e; transition: transform .05s, box-shadow .05s; }
+.boot .cap i { width: 30px; height: 30px; border-radius: 50%; background: #8a9099; box-shadow: inset 0 -3px 0 #5f646d; }
+.boot.down .cap { transform: translateY(3px); box-shadow: 0 1px 0 #0b0c0e; }
+.boot.down .cap i { background: var(--accent); box-shadow: inset 0 -3px 0 #9a3208; }
+.boot:focus-visible .cap { outline: 2px solid var(--accent); outline-offset: 3px; }
+.toggle { background: transparent; border: 1px solid #4a4e57; color: #d7dbe2; border-radius: 8px; padding: 7px 10px; font: 500 12px/1 var(--font-mono); cursor: pointer; }
+.toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hint { color: #aab0ba; font-size: 12px; font-family: var(--font-mono); }
+
+.notes { display: grid; gap: 16px; min-width: 0; }
+.notes p { margin: 0; color: var(--muted); font-size: 14px; }
+.notes ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+td { padding: 6px 8px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+td.num { font-family: var(--font-mono); white-space: nowrap; }
+.stat { display: flex; gap: 18px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 13px; }
+.stat b { font-weight: 600; color: var(--ink); }
+.stat span { color: var(--muted); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.card h3 { margin: 0; font-size: 15px; }
+.card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+code { font-family: var(--font-mono); font-size: 13px; background: var(--stage); border-radius: 4px; padding: 1px 5px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Hardware Lab · voice-assistant · game mockup</div>
+    <h1>Cave Flyer</h1>
+    <p class="lede">A one-button game for the assistant's 0.96" OLED. Hold BOOT to climb, let go to fall, and fly as far as you can through a cave that keeps narrowing. This mockup is drawn at the panel's real 128 × 64 pixels and plays the same way the firmware will.</p>
+  </header>
+
+  <section class="play" aria-label="Playable mockup">
+    <div class="device">
+      <div class="module" aria-hidden="true">
+        <div class="pins"><span>GND</span><span>VCC</span><span>SCL</span><span>SDA</span></div>
+        <div class="glass"><canvas class="oled" id="screen" width="768" height="384" role="img" aria-label="Cave Flyer game screen"></canvas></div>
+      </div>
+      <div class="controls">
+        <button class="boot" id="boot" type="button" aria-label="BOOT button: hold to climb">
+          <span class="cap"><i></i></span><span>BOOT</span>
+        </button>
+        <span class="hint">Hold the button, Space or the screen</span>
+        <button class="toggle" id="sound" type="button" aria-pressed="true">Sound on</button>
+      </div>
+    </div>
+
+    <div class="notes">
+      <div>
+        <h2>How it plays</h2>
+        <ul>
+          <li><b>Hold BOOT</b> to climb, <b>let go</b> to fall. That's the only control.</li>
+          <li>The cave scrolls left and gets narrower and faster the further you go. Rock columns start appearing after 400 m.</li>
+          <li>Score is distance in metres. Your best is kept in flash, so it survives a restart.</li>
+          <li>After a crash: <b>tap</b> BOOT to fly again, <b>hold it 2 s</b> to go back to the assistant.</li>
+        </ul>
+      </div>
+      <div class="stat" aria-live="polite">
+        <span>This run <b id="run">0 m</b></span>
+        <span>Your best here <b id="best">0 m</b></span>
+      </div>
+      <div>
+        <h2>Difficulty</h2>
+        <table>
+          <thead><tr><th>Distance</th><th>Gap</th><th>Speed</th><th>Extras</th></tr></thead>
+          <tbody>
+            <tr><td class="num">0 m</td><td class="num">40 px</td><td class="num">30 px/s</td><td>Wide, gentle cave</td></tr>
+            <tr><td class="num">400 m</td><td class="num">34 px</td><td class="num">38 px/s</td><td>Rock columns begin</td></tr>
+            <tr><td class="num">1,200 m</td><td class="num">27 px</td><td class="num">48 px/s</td><td>Columns more often</td></tr>
+            <tr><td class="num">2,500 m+</td><td class="num">22 px</td><td class="num">60 px/s</td><td>Maximum</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Every screen</h2>
+    <div class="grid" id="cards"></div>
+  </section>
+
+  <div class="cols">
+    <section class="panel">
+      <h2>On the board</h2>
+      <ul>
+        <li>Starts by voice: "let's play cave flyer" calls a <code>start_game</code> tool. The assistant stops listening while you play.</li>
+        <li>Runs at 30 frames a second. The I2C bus goes up to 800 kHz in game mode so a full frame takes about 13 ms.</li>
+        <li>Sounds through the speaker: a tick every 100 m, a rising blip every 500 m, a crunch on crash.</li>
+        <li>New code: <code>game.ino</code>, about 300 lines. No new parts or wiring.</li>
+      </ul>
+    </section>
+    <section class="panel">
+      <h2>Design choices</h2>
+      <ul>
+        <li>Walls are a solid edge with a dotted fill, so the cave reads clearly without lighting half the panel (kinder to the OLED).</li>
+        <li>The ship sits at the left third of the screen so you can see what's coming.</li>
+        <li>The top row shows only distance and best; no Wi-Fi or volume while playing.</li>
+        <li>The cave is random but never impossible: each column moves at most 2 px, and a column always leaves at least 14 px of room.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var W = 128, H = 64, TOP = 10;
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var css = getComputedStyle(document.documentElement);
+  var ON = (css.getPropertyValue("--oled-on") || "#eef4ff").trim();
+  var OFF = (css.getPropertyValue("--oled-off") || "#07080b").trim();
+
+  // ---------------- 1-bit drawing surface ----------------
+  var work = document.createElement("canvas"); work.width = W; work.height = H;
+  var wc = work.getContext("2d", { willReadFrequently: true });
+  var FONTS = { s: "8px Silkscreen, monospace", m: "8px 'Press Start 2P', monospace", b: "16px 'Press Start 2P', monospace" };
+  var inverts = [];
+  var g = {
+    clear: function () { wc.fillStyle = "#000"; wc.fillRect(0, 0, W, H); inverts = []; },
+    fill: function (x, y, w, h) { wc.fillStyle = "#fff"; wc.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
+    black: function (x, y, w, h) { wc.fillStyle = "#000"; wc.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); },
+    px: function (x, y) { this.fill(x, y, 1, 1); },
+    rect: function (x, y, w, h) { this.fill(x, y, w, 1); this.fill(x, y + h - 1, w, 1); this.fill(x, y, 1, h); this.fill(x + w - 1, y, 1, h); },
+    text: function (s, x, y, f, align) {
+      wc.font = FONTS[f || "s"]; wc.fillStyle = "#fff"; wc.textBaseline = "top";
+      var w = wc.measureText(s).width;
+      if (align === "center") x = Math.round(x - w / 2);
+      if (align === "right") x = Math.round(x - w);
+      wc.fillText(s, Math.round(x), Math.round(y));
+    },
+    sprite: function (rows, x, y) {
+      for (var r = 0; r < rows.length; r++) for (var c = 0; c < rows[r].length; c++) if (rows[r][c] === "#") this.px(x + c, y + r);
+    },
+    invert: function (x, y, w, h) { inverts.push([x, y, w, h]); }
+  };
+
+  var SHIP = ["##......", ".####...", "..######", ".####...", "##......"];
+  var BTN = [".#####.", "#.....#", "#.###.#", "#.###.#", "#.....#", ".#####."];
+
+  // ---------------- game ----------------
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function fmt(n) { return Math.floor(n).toLocaleString("en-US"); }
+  function lerp(a, b, t) { return a + (b - a) * Math.max(0, Math.min(1, t)); }
+  function gapAt(d) { return d < 400 ? lerp(40, 34, d / 400) : d < 1200 ? lerp(34, 27, (d - 400) / 800) : lerp(27, 22, (d - 1200) / 1300); }
+  function speedAt(d) { return d < 400 ? lerp(1.0, 1.27, d / 400) : d < 1200 ? lerp(1.27, 1.6, (d - 400) / 800) : lerp(1.6, 2.0, (d - 1200) / 1300); }
+
+  function Game(seed) { this.rand = rng(seed); this.best = 0; this.reset("title"); }
+  Game.prototype.reset = function (state) {
+    this.state = state; this.t = 0; this.dist = 0; this.acc = 0;
+    this.y = 32; this.vy = 0; this.parts = []; this.cols = []; this.pillars = []; this.flash = 0;
+    this.center = 37; this.drift = 0; this.newBest = false; this.holdOver = 0; this.lastTick = 0; this.msg = ""; this.msgT = 0;
+    for (var x = 0; x < W + 1; x++) this.cols.push(this.makeCol());
+  };
+  Game.prototype.makeCol = function () {
+    var gap = gapAt(this.dist);
+    this.drift += (this.rand() - 0.5) * 0.6;
+    this.drift = Math.max(-1, Math.min(1, this.drift * 0.96));
+    var step = Math.max(-2, Math.min(2, Math.round(this.drift + (this.rand() - 0.5) * 1.2)));
+    var lo = TOP + 3 + gap / 2, hi = H - 2 - gap / 2;
+    this.center = Math.max(lo, Math.min(hi, this.center + step * 0.6));
+    var jag = this.rand() < 0.25 ? 1 : 0;
+    return { top: Math.round(this.center - gap / 2) - jag, bot: Math.round(this.center + gap / 2) + (this.rand() < 0.25 ? 1 : 0) };
+  };
+  Game.prototype.shift = function (n) {
+    for (var i = 0; i < n; i++) {
+      this.cols.shift(); this.cols.push(this.makeCol());
+      for (var p = 0; p < this.pillars.length; p++) this.pillars[p].x -= 1;
+      for (var q = 0; q < this.parts.length; q++) this.parts[q].x -= 1;
+      this.dist += 0.25;
+      var chance = this.dist < 400 ? 0 : this.dist < 1200 ? 0.012 : 0.02;
+      var last = this.pillars.length ? this.pillars[this.pillars.length - 1].x : -99;
+      if (this.rand() < chance && W - last > 34) {
+        var c = this.cols[W], room = c.bot - c.top, len = Math.max(0, Math.min(room - 15, 6 + Math.floor(this.rand() * 8)));
+        if (len >= 5) this.pillars.push(this.rand() < 0.5 ? { x: W, y0: c.top, y1: c.top + len } : { x: W, y0: c.bot - len, y1: c.bot });
+      }
+    }
+    this.pillars = this.pillars.filter(function (p) { return p.x > -5; });
+  };
+  Game.prototype.hits = function () {
+    var yi = Math.round(this.y);
+    for (var r = 0; r < SHIP.length; r++) for (var c = 0; c < SHIP[r].length; c++) {
+      if (SHIP[r][c] !== "#") continue;
+      var x = 22 + c, y = yi + r, col = this.cols[x];
+      if (y <= col.top || y >= col.bot || y <= TOP) return true;
+      for (var i = 0; i < this.pillars.length; i++) { var p = this.pillars[i]; if (x >= p.x && x < p.x + 4 && y >= p.y0 && y <= p.y1) return true; }
+    }
+    return false;
+  };
+  Game.prototype.autopilot = function () {
+    var ahead = this.cols[34], target = (ahead.top + ahead.bot) / 2;
+    for (var i = 0; i < this.pillars.length; i++) {
+      var p = this.pillars[i];
+      if (p.x > 24 && p.x < 60) target = p.y0 <= ahead.top + 1 ? (p.y1 + ahead.bot) / 2 : (ahead.top + p.y0) / 2;
+    }
+    return this.y + 2 + this.vy * 4 > target;
+  };
+  // One 30 fps tick. Returns an event name for sound, or "".
+  Game.prototype.step = function (hold) {
+    this.t++;
+    var ev = "";
+    if (this.state === "title") {
+      this.acc += 0.6; var n = Math.floor(this.acc); this.acc -= n; this.shift(n);
+      this.dist = 0;
+      return ev;
+    }
+    if (this.state === "play") {
+      this.vy += hold ? -0.30 : 0.17;
+      this.vy = Math.max(-2.4, Math.min(2.6, this.vy));
+      this.y += this.vy;
+      this.acc += speedAt(this.dist); var k = Math.floor(this.acc); this.acc -= k; this.shift(k);
+      if (this.t % 3 === 0) this.parts.push({ x: 21, y: Math.round(this.y) + 2 + (this.rand() < .5 ? 0 : 1), vx: -0.3, vy: 0, life: 10 });
+      var hundred = Math.floor(this.dist / 100);
+      if (hundred > this.lastTick) { this.lastTick = hundred; ev = hundred % 5 === 0 ? "level" : "tick"; if (hundred % 5 === 0) { this.msg = fmt(hundred * 100) + " M"; this.msgT = 45; } }
+      if (this.hits()) {
+        this.state = "crash"; this.flash = 6; this.crashT = 0; ev = "crash";
+        for (var e = 0; e < 26; e++) { var a = this.rand() * Math.PI * 2, s = 0.4 + this.rand() * 1.6; this.parts.push({ x: 25, y: this.y + 2, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 20 + this.rand() * 18 }); }
+        if (this.dist > this.best) { this.best = this.dist; this.newBest = true; }
+      }
+    } else if (this.state === "crash") {
+      this.crashT++;
+      if (this.crashT > 40) { this.state = "over"; this.t = 0; }
+    } else if (this.state === "over") {
+      this.holdOver = hold ? this.holdOver + 1 : 0;
+    }
+    if (this.msgT > 0) this.msgT--;
+    for (var i = 0; i < this.parts.length; i++) { var p = this.parts[i]; p.x += p.vx; p.y += p.vy; p.vy += this.state === "play" ? 0 : 0.05; p.life--; }
+    this.parts = this.parts.filter(function (p) { return p.life > 0; });
+    if (this.flash > 0) this.flash--;
+    return ev;
+  };
+
+  function drawCave(game) {
+    for (var x = 0; x < W; x++) {
+      var c = game.cols[x];
+      for (var y = TOP; y <= c.top; y++) if (y >= c.top - 1 || (x + y) % 3 === 0) g.px(x, y);
+      for (y = c.bot; y < H; y++) if (y <= c.bot + 1 || (x + y) % 3 === 0) g.px(x, y);
+    }
+    game.pillars.forEach(function (p) { g.fill(p.x, p.y0, 4, p.y1 - p.y0 + 1); g.black(p.x + 1, p.y0 + 1, 2, Math.max(0, p.y1 - p.y0 - 1)); });
+  }
+  function drawHud(game, label) {
+    g.text(label || fmt(game.dist) + " M", 0, 1, "s");
+    g.text("BEST " + fmt(game.best), 127, 1, "s", "right");
+    for (var x = 0; x < W; x += 2) g.px(x, 8);
+  }
+
+  function draw(game, hold, frameT) {
+    g.clear();
+    if (game.state === "title") {
+      drawCave(game);
+      g.black(14, 14, 100, 30); g.rect(14, 14, 100, 30);
+      g.text("CAVE FLYER", 64, 19, "m", "center");
+      g.text("BEST " + fmt(game.best) + " M", 64, 31, "s", "center");
+      g.sprite(SHIP, 22, Math.round(50 + Math.sin(frameT / 8) * 2));
+      g.black(30, 54, 98, 9);
+      g.sprite(BTN, 34, 56); g.text("HOLD BOOT TO FLY", 44, 56, "s");
+      for (var x = 0; x < W; x += 2) g.px(x, 8);
+      g.text("1 BUTTON", 0, 0, "s"); g.text("GAME MODE", 127, 0, "s", "right");
+      return;
+    }
+    drawCave(game);
+    game.parts.forEach(function (p) { if (p.x >= 0 && p.x < W && p.y > TOP && p.y < H) g.px(Math.round(p.x), Math.round(p.y)); });
+    if (game.state === "play") {
+      var yi = Math.round(game.y);
+      g.sprite(SHIP, 22, yi);
+      if (hold && game.t % 2 === 0) { g.px(20, yi + 2); g.px(19, yi + 2); }
+      if (game.msgT > 0) { g.black(44, 12, 40, 9); g.text(game.msg, 64, 13, "s", "center"); }
+    }
+    drawHud(game);
+    if (game.state === "over") {
+      g.black(12, 14, 104, 46); g.rect(12, 14, 104, 46); g.rect(14, 16, 100, 42);
+      g.text("CRASHED", 64, 19, "m", "center");
+      g.text(fmt(game.dist) + "M", 64, 29, "b", "center");
+      if (game.newBest) { if (Math.floor(frameT / 8) % 2 === 0) g.text("NEW BEST!", 64, 46, "s", "center"); }
+      else g.text("BEST " + fmt(game.best) + " M", 64, 46, "s", "center");
+      if (game.holdOver > 0) { var f = Math.min(1, game.holdOver / 60); g.fill(14, 56, Math.round(100 * f), 2); }
+      g.black(0, 62, 128, 2);
+    }
+    if (game.flash > 0 && game.flash % 2 === 0) g.invert(0, 0, W, H);
+  }
+
+  // ---------------- render 1-bit buffer as an OLED ----------------
+  var S = 6;
+  var grid = document.createElement("canvas"); grid.width = W * S; grid.height = H * S;
+  (function () { var c = grid.getContext("2d"); c.fillStyle = "rgba(0,0,0,.55)";
+    for (var x = 0; x < W; x++) c.fillRect(x * S + S - 1, 0, 1, H * S);
+    for (var y = 0; y < H; y++) c.fillRect(0, y * S + S - 1, W * S, 1); })();
+  var small = document.createElement("canvas"); small.width = W; small.height = H;
+  var sc = small.getContext("2d");
+  var onRGB = (function (h) { h = h.replace("#", ""); return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)]; })(ON);
+  function present(canvas) {
+    var src = wc.getImageData(0, 0, W, H).data, out = sc.createImageData(W, H), d = out.data, bits = new Uint8Array(W * H), i;
+    for (i = 0; i < W * H; i++) bits[i] = src[i * 4] > 110 ? 1 : 0;
+    inverts.forEach(function (r) { for (var y = r[1]; y < r[1] + r[3]; y++) for (var x = r[0]; x < r[0] + r[2]; x++) bits[y * W + x] ^= 1; });
+    for (i = 0; i < W * H; i++) if (bits[i]) { d[i * 4] = onRGB[0]; d[i * 4 + 1] = onRGB[1]; d[i * 4 + 2] = onRGB[2]; d[i * 4 + 3] = 255; }
+    sc.putImageData(out, 0, 0);
+    var c = canvas.getContext("2d");
+    c.imageSmoothingEnabled = false;
+    c.fillStyle = OFF; c.fillRect(0, 0, canvas.width, canvas.height);
+    c.save(); c.globalAlpha = .45; c.filter = "blur(4px)"; c.drawImage(small, 0, 0, canvas.width, canvas.height); c.restore();
+    c.drawImage(small, 0, 0, canvas.width, canvas.height);
+    c.drawImage(grid, 0, 0, canvas.width, canvas.height);
+  }
+
+  // ---------------- sound (Web Audio, starts after the first press) ----------------
+  var soundOn = true, ac = null;
+  function beep(freq, ms, type, slide) {
+    if (!soundOn) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      var o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime;
+      o.type = type || "square"; o.frequency.setValueAtTime(freq, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + ms / 1000);
+      v.gain.setValueAtTime(0.06, t); v.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+      o.connect(v); v.connect(ac.destination); o.start(t); o.stop(t + ms / 1000);
+    } catch (e) {}
+  }
+  function sfx(ev) {
+    if (ev === "tick") beep(1400, 40);
+    if (ev === "level") { beep(660, 90); setTimeout(function () { beep(990, 120); }, 90); }
+    if (ev === "crash") beep(220, 420, "sawtooth", 40);
+    if (ev === "start") beep(520, 60);
+  }
+
+  // ---------------- playable screen ----------------
+  var screen = document.getElementById("screen");
+  var bootBtn = document.getElementById("boot");
+  var runEl = document.getElementById("run"), bestEl = document.getElementById("best");
+  var game = new Game(Date.now() & 0xffff);
+  var demo = true;           // attract mode until the first press
+  var held = false, pressStart = 0, wasHeld = false;
+  try { game.best = Number(localStorage.getItem("caveFlyerBest")) || 0; } catch (e) {}
+  bestEl.textContent = fmt(game.best) + " m";
+
+  function setHeld(v) {
+    if (v === held) return;
+    held = v;
+    bootBtn.classList.toggle("down", v);
+    if (v) {
+      pressStart = performance.now();
+      if (demo) { demo = false; game.best = Math.max(game.best, 0); game.reset("title"); }
+      if (game.state === "title") { game.reset("play"); sfx("start"); }
+    } else {
+      if (game.state === "over" && game.holdOver < 60 && game.t > 10) { game.reset("play"); sfx("start"); }
+      else if (game.state === "over" && game.holdOver >= 60) { game.reset("title"); }
+    }
+  }
+  function down(e) { e.preventDefault(); setHeld(true); }
+  function up(e) { if (e) e.preventDefault(); setHeld(false); }
+  [bootBtn, screen].forEach(function (el) {
+    el.addEventListener("pointerdown", function (e) { try { el.setPointerCapture(e.pointerId); } catch (x) {} down(e); });
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  });
+  bootBtn.addEventListener("keydown", function (e) { if (e.key === "Enter") down(e); });
+  bootBtn.addEventListener("keyup", function (e) { if (e.key === "Enter") up(e); });
+  window.addEventListener("keydown", function (e) { if (e.code === "Space" || e.key === "ArrowUp") { if (!e.repeat) setHeld(true); e.preventDefault(); } });
+  window.addEventListener("keyup", function (e) { if (e.code === "Space" || e.key === "ArrowUp") { setHeld(false); e.preventDefault(); } });
+  window.addEventListener("blur", function () { setHeld(false); });
+  document.getElementById("sound").addEventListener("click", function () {
+    soundOn = !soundOn; this.setAttribute("aria-pressed", String(soundOn)); this.textContent = soundOn ? "Sound on" : "Sound off";
+  });
+
+  var demoGame = null;
+  var last = performance.now(), accT = 0, frameT = 0;
+  function loop(now) {
+    accT += Math.min(200, now - last); last = now;
+    while (accT >= 1000 / 30) {
+      accT -= 1000 / 30; frameT++;
+      if (demo) {
+        if (!demoGame || demoGame.state === "over") { demoGame = new Game(frameT * 7 + 3); demoGame.best = game.best; demoGame.reset("play"); }
+        demoGame.step(demoGame.autopilot());
+      } else {
+        var ev = game.step(held);
+        sfx(ev);
+        if (game.state === "over" && game.holdOver >= 60 && !held) game.reset("title");
+        if (ev === "crash") {
+          try { localStorage.setItem("caveFlyerBest", String(Math.floor(game.best))); } catch (e) {}
+          bestEl.textContent = fmt(game.best) + " m";
+        }
+      }
+    }
+    var shown = demo ? demoGame : game;
+    draw(shown, demo ? shown.autopilot() : held, frameT);
+    if (demo) { g.black(0, 0, 128, 8); g.text("DEMO", 0, 1, "s"); g.text("PRESS BOOT TO PLAY", 127, 1, "s", "right"); }
+    present(screen);
+    if (!demo) runEl.textContent = fmt(game.dist) + " m";
+    requestAnimationFrame(loop);
+  }
+
+  // ---------------- still frames ----------------
+  function stillFrame(setup) { var gm = new Game(4242); gm.best = 1316; setup(gm); return gm; }
+  var CARDS = [
+    { title: "Title", desc: "Shown when the game starts. The cave scrolls behind the panel; one press begins a run.",
+      make: function () { return stillFrame(function (gm) { gm.reset("title"); for (var i = 0; i < 60; i++) gm.step(false); }); }, hold: false, t: 4 },
+    { title: "Flying", desc: "Early run: wide cave, distance top left, best top right. Exhaust dots trail the ship while BOOT is held.",
+      make: function () { return stillFrame(function (gm) { gm.reset("play"); for (var i = 0; i < 240 && gm.state === "play"; i++) gm.step(gm.autopilot()); }); }, hold: true },
+    { title: "Deep in the cave", desc: "Past 1,200 m the gap is under 30 px and rock columns hang from the roof or rise from the floor.",
+      make: function () { return stillFrame(function (gm) { gm.reset("play"); gm.dist = 1450; gm.lastTick = 14; for (var i = 0; i < 200; i++) { gm.y = (gm.cols[24].top + gm.cols[24].bot) / 2 - 2; gm.vy = 0; gm.step(false); } gm.pillars = [{ x: 70, y0: gm.cols[70].top, y1: gm.cols[70].top + 9 }, { x: 108, y0: gm.cols[108].bot - 8, y1: gm.cols[108].bot }]; gm.state = "play"; gm.parts = []; }); }, hold: false },
+    { title: "Checkpoint", desc: "Every 500 m a label flashes at the top of the cave with a rising two-note blip.",
+      make: function () { return stillFrame(function (gm) { gm.reset("play"); gm.dist = 498; gm.lastTick = 4; for (var i = 0; i < 30; i++) { gm.y = (gm.cols[24].top + gm.cols[24].bot) / 2 - 2; gm.vy = 0; gm.step(false); } gm.pillars = []; gm.state = "play"; gm.parts = []; }); }, hold: false },
+    { title: "Crash", desc: "The screen flashes and the ship breaks into pieces that fall with gravity.",
+      make: function () { return stillFrame(function (gm) { gm.reset("play"); for (var i = 0; i < 600 && gm.state === "play"; i++) gm.step(false); for (var j = 0; j < 8; j++) gm.step(false); gm.flash = 0; }); }, hold: false },
+    { title: "Game over", desc: "Distance in big digits. NEW BEST! blinks when you beat your record. Tap to retry, hold 2 s to leave.",
+      make: function () { return stillFrame(function (gm) { gm.reset("play"); gm.dist = 1482; gm.best = 1482; gm.newBest = true; gm.state = "over"; gm.holdOver = 24; }); }, hold: false, t: 0 }
+  ];
+  var cards = document.getElementById("cards");
+  var cardCanvases = CARDS.map(function (c) {
+    var el = document.createElement("article"); el.className = "card";
+    el.innerHTML = '<h3></h3><div class="module" aria-hidden="true"><div class="pins"><span>GND</span><span>VCC</span><span>SCL</span><span>SDA</span></div><div class="glass"><canvas class="oled" width="' + W * S + '" height="' + H * S + '"></canvas></div></div><p></p>';
+    el.querySelector("h3").textContent = c.title;
+    el.querySelector("p").textContent = c.desc;
+    var cv = el.querySelector("canvas"); cv.setAttribute("role", "img"); cv.setAttribute("aria-label", c.title + " screen mockup");
+    cards.appendChild(el);
+    return { cv: cv, spec: c };
+  });
+  function renderCards() {
+    cardCanvases.forEach(function (cc) {
+      var gm = cc.spec.make();
+      draw(gm, cc.spec.hold, cc.spec.t || 0);
+      present(cc.cv);
+    });
+  }
+
+  renderCards();
+  if (reduce) { demoGame = new Game(11); demoGame.reset("play"); for (var i = 0; i < 200; i++) demoGame.step(demoGame.autopilot()); draw(demoGame, false, 0); present(screen); }
+  requestAnimationFrame(loop);
+  if (document.fonts && document.fonts.load) {
+    Promise.all([document.fonts.load("8px Silkscreen"), document.fonts.load("8px 'Press Start 2P'"), document.fonts.load("16px 'Press Start 2P'")])
+      .then(renderCards).catch(function () {});
+  }
+})();
+</script>

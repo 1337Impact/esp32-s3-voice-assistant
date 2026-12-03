@@ -1,0 +1,433 @@
+<title>Voice Assistant Wiring</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: one wide wiring diagram up top, then per-part pin tables, then build + flash steps.
+   Tokens follow the Hardware Lab catalog (site/index.html). */
+:root {
+  --bg: #f4f3ef; --surface: #ffffff; --stage: #ecebe5; --ink: #1b1d21; --muted: #6b6e76;
+  --line: #dddbd3; --accent: #d9480f; --accent-soft: #fde4d7; --bad: #c92a2a;
+  --pcb: #1f6b4a; --pcb-ink: #e9f3ee; --module: #c9ccd2; --module-ink: #2b2e33;
+  --mic-pcb: #1d4f91; --amp-pcb: #5b3a8c; --spk: #2a2c31;
+  --w-3v3: #e8590c; --w-5v: #d6336c; --w-gnd: #343a40; --w-sck: #c99400; --w-ws: #2b8a3e;
+  --w-sd: #1971c2; --w-din: #868e96; --w-bclk: #9c36b5; --w-lrc: #0c8599; --w-mute: #8d5a2b;
+  --w-sda: #d6336c; --w-scl: #5c940d; --oled-pcb: #183a5a;
+  --font-ui: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121316; --surface: #1b1d22; --stage: #24272e; --ink: #ecedf0; --muted: #9a9ea8;
+  --line: #2e3139; --accent: #ff8a4c; --accent-soft: #3a2418; --bad: #ff6b6b;
+  --pcb: #1d5c41; --pcb-ink: #e9f3ee; --module: #8e939c; --module-ink: #15171a;
+  --mic-pcb: #2a5ea8; --amp-pcb: #6c49a3; --spk: #0d0e10;
+  --w-3v3: #ff922b; --w-5v: #f06595; --w-gnd: #ced4da; --w-sck: #fcc419; --w-ws: #51cf66;
+  --w-sd: #4dabf7; --w-din: #e9ecef; --w-bclk: #da77f2; --w-lrc: #3bc9db; --w-mute: #c08552;
+  --w-sda: #f783ac; --w-scl: #a9e34b; --oled-pcb: #1c4166;
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #121316; --surface: #1b1d22; --stage: #24272e; --ink: #ecedf0; --muted: #9a9ea8;
+  --line: #2e3139; --accent: #ff8a4c; --accent-soft: #3a2418; --bad: #ff6b6b;
+  --pcb: #1d5c41; --pcb-ink: #e9f3ee; --module: #8e939c; --module-ink: #15171a;
+  --mic-pcb: #2a5ea8; --amp-pcb: #6c49a3; --spk: #0d0e10;
+  --w-3v3: #ff922b; --w-5v: #f06595; --w-gnd: #ced4da; --w-sck: #fcc419; --w-ws: #51cf66;
+  --w-sd: #4dabf7; --w-din: #e9ecef; --w-bclk: #da77f2; --w-lrc: #3bc9db; --w-mute: #c08552;
+  --w-sda: #f783ac; --w-scl: #a9e34b; --oled-pcb: #1c4166;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.55 var(--font-ui);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 28px; }
+.mono { font-family: var(--font-mono); }
+header { display: grid; gap: 6px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+h1 { margin: 0; font-size: clamp(24px, 4vw, 32px); letter-spacing: -.02em; text-wrap: balance; }
+h2 { margin: 0 0 12px; font-size: 18px; letter-spacing: -.01em; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); max-width: 68ch; }
+.flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+.flow b { color: var(--ink); font-weight: 600; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; }
+
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.diagram-scroll { overflow-x: auto; }
+.diagram svg { display: block; width: 100%; min-width: 760px; height: auto; }
+.diagram-foot { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.key { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 18px; height: 4px; border-radius: 2px; display: inline-block; }
+
+/* SVG styling */
+svg text { font-family: var(--font-mono); fill: var(--ink); }
+.t-muted { fill: var(--muted); }
+.t-pcb { fill: var(--pcb-ink); }
+.t-mod { fill: var(--module-ink); }
+.t-title { font-family: var(--font-ui); font-weight: 600; }
+.wire { fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; transition: opacity .15s, stroke-width .15s; }
+.dot { transition: opacity .15s; }
+svg.focusing g[data-w] { opacity: .14; }
+svg.focusing g[data-w].on { opacity: 1; }
+svg.focusing g[data-w].on .wire { stroke-width: 5; }
+g[data-w] { cursor: pointer; }
+.pin { fill: #0b0c0e; stroke: #b8bcc4; stroke-width: 1; }
+.pin-used { fill: var(--accent); stroke: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .wire, .dot { transition: none; } }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; }
+.panel p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+tr[data-w] { cursor: pointer; }
+tr[data-w]:hover td, tr[data-w]:focus-visible td, tr[data-w].on td { background: var(--accent-soft); }
+tr[data-w]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+td.pin-name { font-family: var(--font-mono); font-weight: 600; white-space: nowrap; }
+td.to { font-family: var(--font-mono); white-space: nowrap; }
+td.note { color: var(--muted); font-size: 13px; }
+.wirecell { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+
+.callout { border: 1px solid var(--bad); border-radius: 10px; padding: 10px 12px; font-size: 14px; color: var(--ink); background: color-mix(in srgb, var(--bad) 8%, var(--surface)); }
+.callout b { color: var(--bad); }
+
+ol.steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; font-size: 14px; }
+ol.steps li::marker { font-family: var(--font-mono); color: var(--accent); font-weight: 600; }
+ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
+code { font-family: var(--font-mono); font-size: 13px; background: var(--stage); border-radius: 4px; padding: 1px 5px; }
+.leds { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.led { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.led i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line); flex: none; }
+.used { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; background: var(--stage); }
+.chip.on { border-color: var(--accent); background: var(--accent-soft); }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Hardware Lab · voice-assistant</div>
+    <h1>Voice Assistant Wiring</h1>
+    <p class="lede">Push-to-talk assistant on the ESP32-S3 DevKitC-1 with a 0.96" status screen. Every wire goes to the board's left header (J1), so the mic, amp and screen can sit side by side on one breadboard. Hover a row or a wire to trace it.</p>
+    <div class="flow"><b>INMP441</b> I2S → <b>ESP32-S3</b> HTTPS → <b>openai/gpt-audio-mini</b> → PCM16 24 kHz → <b>MAX98357A</b> → <b>3525 speaker</b></div>
+  </header>
+
+  <section class="diagram" aria-label="Wiring diagram">
+    <div class="diagram-scroll">
+    <svg id="wiring" viewBox="0 0 900 660" role="img" aria-label="Wiring of the INMP441 microphone, MAX98357A amplifier, speaker and OLED screen to the ESP32-S3 DevKitC-1">
+
+      <!-- ===== GND rail ===== -->
+      <g data-w="gnd-rail">
+        <path class="wire" d="M30 600 H590" stroke="var(--w-gnd)" stroke-width="5"/>
+        <text x="240" y="622" font-size="11" class="t-muted">GND rail (breadboard − row)</text>
+      </g>
+
+      <!-- ===== INMP441 ===== -->
+      <g>
+        <rect x="160" y="88" width="170" height="134" rx="10" fill="var(--mic-pcb)"/>
+        <circle cx="210" cy="140" r="26" fill="#d9dde3"/>
+        <circle cx="210" cy="140" r="9" fill="#5c636e"/>
+        <text x="210" y="190" font-size="12" text-anchor="middle" class="t-pcb t-title">INMP441</text>
+        <text x="210" y="206" font-size="10" text-anchor="middle" class="t-pcb">I2S mic · 3.3 V</text>
+        <!-- right-edge pins -->
+        <g font-size="11">
+          <rect x="324" y="105" width="10" height="10" class="pin"/><text x="318" y="114" text-anchor="end" class="t-pcb">VDD</text>
+          <rect x="324" y="165" width="10" height="10" class="pin"/><text x="318" y="174" text-anchor="end" class="t-pcb">SCK</text>
+          <rect x="324" y="185" width="10" height="10" class="pin"/><text x="318" y="194" text-anchor="end" class="t-pcb">WS</text>
+          <rect x="324" y="205" width="10" height="10" class="pin"/><text x="318" y="214" text-anchor="end" class="t-pcb">SD</text>
+          <!-- bottom-edge pins -->
+          <rect x="170" y="217" width="10" height="10" class="pin"/><text x="168" y="244" text-anchor="end" class="t-muted">GND</text>
+          <rect x="195" y="217" width="10" height="10" class="pin"/><text x="207" y="244" text-anchor="start" class="t-muted">L/R</text>
+        </g>
+      </g>
+
+      <!-- ===== MAX98357A ===== -->
+      <g>
+        <rect x="345" y="222" width="125" height="150" rx="8" fill="var(--amp-pcb)"/>
+        <rect x="372" y="300" width="34" height="34" rx="3" fill="#15171a"/>
+        <text x="389" y="250" font-size="11" text-anchor="middle" class="t-pcb t-title">MAX98357A</text>
+        <text x="389" y="264" font-size="9" text-anchor="middle" class="t-pcb">I2S amp · 3 W</text>
+        <g font-size="10">
+          <rect x="464" y="225" width="10" height="10" class="pin"/><text x="460" y="234" text-anchor="end" class="t-pcb">DIN</text>
+          <rect x="464" y="245" width="10" height="10" class="pin"/><text x="460" y="254" text-anchor="end" class="t-pcb">BCLK</text>
+          <rect x="464" y="265" width="10" height="10" class="pin"/><text x="460" y="274" text-anchor="end" class="t-pcb">LRC</text>
+          <rect x="464" y="285" width="10" height="10" class="pin"/><text x="460" y="294" text-anchor="end" class="t-pcb">SD</text>
+          <rect x="464" y="305" width="10" height="10" class="pin"/><text x="460" y="314" text-anchor="end" class="t-pcb">GAIN</text>
+          <rect x="464" y="325" width="10" height="10" class="pin"/><text x="460" y="334" text-anchor="end" class="t-pcb">VIN</text>
+          <rect x="464" y="345" width="10" height="10" class="pin"/><text x="460" y="354" text-anchor="end" class="t-pcb">GND</text>
+          <!-- speaker terminal -->
+          <rect x="345" y="262" width="14" height="16" fill="#2f9e44"/><text x="352" y="274" text-anchor="middle" font-size="11" fill="#fff">+</text>
+          <rect x="345" y="302" width="14" height="16" fill="#2f9e44"/><text x="352" y="314" text-anchor="middle" font-size="11" fill="#fff">−</text>
+        </g>
+        <text x="484" y="314" font-size="10" class="t-muted">NC</text>
+      </g>
+
+      <!-- ===== Speaker ===== -->
+      <g data-w="spk">
+        <path class="wire" d="M345 270 H318" stroke="#e03131"/>
+        <path class="wire" d="M345 310 H318" stroke="var(--w-gnd)"/>
+        <rect x="222" y="250" width="96" height="80" rx="8" fill="var(--spk)"/>
+        <circle cx="262" cy="290" r="28" fill="#3d4047"/>
+        <circle cx="262" cy="290" r="12" fill="#1a1b1f"/>
+        <text x="270" y="346" font-size="10" text-anchor="middle" class="t-muted">3525 speaker 4 Ω</text>
+      </g>
+
+      <!-- ===== Wires (straight runs to J1) ===== -->
+      <g data-w="mic-vdd"><path class="wire" d="M334 110 H615" stroke="var(--w-3v3)"/></g>
+      <g data-w="mic-sck"><path class="wire" d="M334 170 H615" stroke="var(--w-sck)"/></g>
+      <g data-w="mic-ws"><path class="wire" d="M334 190 H615" stroke="var(--w-ws)"/></g>
+      <g data-w="mic-sd"><path class="wire" d="M334 210 H615" stroke="var(--w-sd)"/></g>
+      <g data-w="mic-gnd"><path class="wire" d="M175 227 V600" stroke="var(--w-gnd)"/><circle class="dot" cx="175" cy="600" r="5" fill="var(--w-gnd)"/></g>
+      <g data-w="mic-lr"><path class="wire" d="M200 227 V600" stroke="var(--w-gnd)" stroke-dasharray="7 5"/><circle class="dot" cx="200" cy="600" r="5" fill="var(--w-gnd)"/></g>
+
+      <g data-w="amp-din"><path class="wire" d="M474 230 H615" stroke="var(--w-din)"/></g>
+      <g data-w="amp-bclk"><path class="wire" d="M474 250 H615" stroke="var(--w-bclk)"/></g>
+      <g data-w="amp-lrc"><path class="wire" d="M474 270 H615" stroke="var(--w-lrc)"/></g>
+      <g data-w="amp-sd"><path class="wire" d="M474 290 H615" stroke="var(--w-mute)"/></g>
+      <g data-w="amp-vin"><path class="wire" d="M474 330 H560 V510 H615" stroke="var(--w-5v)"/></g>
+      <g data-w="amp-gnd"><path class="wire" d="M474 350 H495 V600" stroke="var(--w-gnd)"/><circle class="dot" cx="495" cy="600" r="5" fill="var(--w-gnd)"/></g>
+      <g data-w="board-gnd"><path class="wire" d="M615 530 H590 V600" stroke="var(--w-gnd)"/><circle class="dot" cx="590" cy="600" r="5" fill="var(--w-gnd)"/></g>
+
+      <!-- ===== 0.96" OLED ===== -->
+      <g>
+        <rect x="20" y="440" width="110" height="100" rx="6" fill="var(--oled-pcb)"/>
+        <rect x="30" y="458" width="78" height="44" rx="2" fill="#07080b"/>
+        <text x="69" y="476" font-size="9" text-anchor="middle" fill="#eef4ff">21:42</text>
+        <text x="69" y="490" font-size="7" text-anchor="middle" fill="#eef4ff">SUN 29 NOV</text>
+        <text x="75" y="522" font-size="10" text-anchor="middle" class="t-pcb t-title">0.96" OLED</text>
+        <text x="75" y="534" font-size="8" text-anchor="middle" class="t-pcb">128×64 · I2C 0x3C</text>
+        <g font-size="9">
+          <rect x="35" y="435" width="10" height="10" class="pin"/><text x="52" y="452" class="t-pcb">VCC</text>
+          <rect x="124" y="495" width="10" height="10" class="pin"/><text x="120" y="512" text-anchor="end" class="t-pcb">SDA</text>
+          <rect x="124" y="515" width="10" height="10" class="pin"/><text x="120" y="532" text-anchor="end" class="t-pcb" opacity="0">SCL</text>
+          <rect x="35" y="535" width="10" height="10" class="pin"/>
+        </g>
+        <text x="112" y="497" font-size="8" text-anchor="end" class="t-pcb">SDA</text>
+        <text x="112" y="527" font-size="8" text-anchor="end" class="t-pcb">SCL</text>
+        <text x="50" y="555" font-size="9" class="t-muted">GND</text>
+      </g>
+      <g data-w="oled-vcc"><path class="wire" d="M40 435 V30 H607 V130 H615" stroke="var(--w-3v3)"/></g>
+      <g data-w="oled-gnd"><path class="wire" d="M40 545 V600" stroke="var(--w-gnd)"/><circle class="dot" cx="40" cy="600" r="5" fill="var(--w-gnd)"/></g>
+      <g data-w="oled-sda"><path class="wire" d="M134 500 H575 V330 H615" stroke="var(--w-sda)"/></g>
+      <g data-w="oled-scl"><path class="wire" d="M134 520 H595 V390 H615" stroke="var(--w-scl)"/></g>
+
+      <!-- ===== ESP32-S3 DevKitC-1 ===== -->
+      <g>
+        <rect x="600" y="40" width="240" height="560" rx="10" fill="var(--pcb)"/>
+        <!-- module -->
+        <rect x="665" y="50" width="110" height="200" rx="4" fill="var(--module)"/>
+        <rect x="665" y="50" width="110" height="40" rx="4" fill="var(--pcb)" opacity=".55"/>
+        <path d="M675 62 h16 v16 h12 v-16 h12 v16 h12 v-16 h12 v16 h12 v-16 h12" fill="none" stroke="var(--pcb-ink)" stroke-width="2" opacity=".6"/>
+        <text x="720" y="140" font-size="11" text-anchor="middle" class="t-mod t-title">ESP32-S3</text>
+        <text x="720" y="156" font-size="10" text-anchor="middle" class="t-mod">WROOM-1</text>
+        <text x="720" y="171" font-size="10" text-anchor="middle" class="t-mod">N16R8</text>
+        <!-- RGB LED -->
+        <rect x="710" y="300" width="20" height="20" rx="3" fill="#f1f3f5"/>
+        <text x="720" y="336" font-size="9" text-anchor="middle" class="t-pcb">RGB LED</text>
+        <text x="720" y="348" font-size="9" text-anchor="middle" class="t-pcb">GPIO48</text>
+        <text x="720" y="390" font-size="12" text-anchor="middle" class="t-pcb t-title">DevKitC-1</text>
+        <text x="645" y="88" font-size="10" text-anchor="middle" class="t-pcb">J1</text>
+        <text x="806" y="88" font-size="10" text-anchor="middle" class="t-pcb">J3</text>
+        <!-- buttons + USB -->
+        <rect x="628" y="548" width="26" height="22" rx="3" fill="#1b1d21" stroke="var(--accent)" stroke-width="2"/>
+        <circle cx="641" cy="559" r="6" fill="#868e96"/>
+        <text x="641" y="586" font-size="9" text-anchor="middle" class="t-pcb">BOOT</text>
+        <rect x="786" y="548" width="26" height="22" rx="3" fill="#1b1d21"/>
+        <circle cx="799" cy="559" r="6" fill="#868e96"/>
+        <text x="799" y="586" font-size="9" text-anchor="middle" class="t-pcb">RST</text>
+        <rect x="672" y="568" width="36" height="22" rx="7" fill="#adb5bd"/>
+        <rect x="732" y="568" width="36" height="22" rx="7" fill="#adb5bd"/>
+        <text x="720" y="560" font-size="9" text-anchor="middle" class="t-pcb">USB-C ×2</text>
+      </g>
+      <!-- pins drawn by script below -->
+      <g id="pins"></g>
+
+      <!-- annotations -->
+      <g font-size="11">
+        <path d="M641 600 V632" stroke="var(--accent)" stroke-width="1.5"/>
+        <text x="649" y="640" class="t-muted">BOOT = push-to-talk (GPIO0)</text>
+      </g>
+    </svg>
+    </div>
+    <div class="diagram-foot">
+      <span class="key"><span class="sw" style="background:var(--w-3v3)"></span>3.3 V</span>
+      <span class="key"><span class="sw" style="background:var(--w-5v)"></span>5 V</span>
+      <span class="key"><span class="sw" style="background:var(--w-gnd)"></span>GND</span>
+      <span class="key"><span class="sw" style="background:var(--w-sck)"></span>mic clock</span>
+      <span class="key"><span class="sw" style="background:var(--w-ws)"></span>mic word select</span>
+      <span class="key"><span class="sw" style="background:var(--w-sd)"></span>mic data</span>
+      <span class="key"><span class="sw" style="background:var(--w-bclk)"></span>amp clock</span>
+      <span class="key"><span class="sw" style="background:var(--w-lrc)"></span>amp word select</span>
+      <span class="key"><span class="sw" style="background:var(--w-din)"></span>amp data</span>
+      <span class="key"><span class="sw" style="background:var(--w-mute)"></span>amp on/off</span>
+      <span class="key"><span class="sw" style="background:var(--w-sda)"></span>screen data (SDA)</span>
+      <span class="key"><span class="sw" style="background:var(--w-scl)"></span>screen clock (SCL)</span>
+      <span>Board drawn top view, USB at the bottom. Highlighted pins are used.</span>
+    </div>
+  </section>
+
+  <div class="callout"><b>3.3 V only for the mic.</b> The INMP441's VDD goes to a <code>3V3</code> pin, never to <code>5V</code>. Only the amplifier's VIN uses 5 V.</div>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>INMP441 microphone</h2>
+      <p>I2S receive, 16 kHz. The L/R pin to GND makes it the left channel, which the firmware reads.</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Mic pin</th><th>ESP32-S3</th><th>Wire</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr data-w="mic-vdd" tabindex="0"><td class="pin-name">VDD</td><td class="to">3V3</td><td><span class="wirecell"><span class="sw" style="background:var(--w-3v3)"></span>orange</span></td><td class="note">3.3 V only</td></tr>
+          <tr data-w="mic-gnd" tabindex="0"><td class="pin-name">GND</td><td class="to">GND</td><td><span class="wirecell"><span class="sw" style="background:var(--w-gnd)"></span>black</span></td><td class="note">via GND rail</td></tr>
+          <tr data-w="mic-sck" tabindex="0"><td class="pin-name">SCK</td><td class="to">GPIO4</td><td><span class="wirecell"><span class="sw" style="background:var(--w-sck)"></span>yellow</span></td><td class="note">bit clock</td></tr>
+          <tr data-w="mic-ws" tabindex="0"><td class="pin-name">WS</td><td class="to">GPIO5</td><td><span class="wirecell"><span class="sw" style="background:var(--w-ws)"></span>green</span></td><td class="note">word select</td></tr>
+          <tr data-w="mic-sd" tabindex="0"><td class="pin-name">SD</td><td class="to">GPIO6</td><td><span class="wirecell"><span class="sw" style="background:var(--w-sd)"></span>blue</span></td><td class="note">audio data out</td></tr>
+          <tr data-w="mic-lr" tabindex="0"><td class="pin-name">L/R</td><td class="to">GND</td><td><span class="wirecell"><span class="sw" style="background:var(--w-gnd)"></span>black</span></td><td class="note">left channel</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="panel">
+      <h2>MAX98357A amplifier</h2>
+      <p>I2S transmit, 24 kHz, the rate gpt-audio-mini replies at.</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Amp pin</th><th>ESP32-S3</th><th>Wire</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr data-w="amp-vin" tabindex="0"><td class="pin-name">VIN</td><td class="to">5V</td><td><span class="wirecell"><span class="sw" style="background:var(--w-5v)"></span>red</span></td><td class="note">USB 5 V, most volume</td></tr>
+          <tr data-w="amp-gnd" tabindex="0"><td class="pin-name">GND</td><td class="to">GND</td><td><span class="wirecell"><span class="sw" style="background:var(--w-gnd)"></span>black</span></td><td class="note">via GND rail</td></tr>
+          <tr data-w="amp-din" tabindex="0"><td class="pin-name">DIN</td><td class="to">GPIO7</td><td><span class="wirecell"><span class="sw" style="background:var(--w-din)"></span>white</span></td><td class="note">audio data in</td></tr>
+          <tr data-w="amp-bclk" tabindex="0"><td class="pin-name">BCLK</td><td class="to">GPIO15</td><td><span class="wirecell"><span class="sw" style="background:var(--w-bclk)"></span>purple</span></td><td class="note">bit clock</td></tr>
+          <tr data-w="amp-lrc" tabindex="0"><td class="pin-name">LRC</td><td class="to">GPIO16</td><td><span class="wirecell"><span class="sw" style="background:var(--w-lrc)"></span>grey/cyan</span></td><td class="note">word select</td></tr>
+          <tr data-w="amp-sd" tabindex="0"><td class="pin-name">SD</td><td class="to">GPIO17</td><td><span class="wirecell"><span class="sw" style="background:var(--w-mute)"></span>brown</span></td><td class="note">low = amp off between replies</td></tr>
+          <tr><td class="pin-name">GAIN</td><td class="to">—</td><td>none</td><td class="note">not connected = 9 dB</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="panel">
+      <h2>Speaker and ground</h2>
+      <div class="table-scroll"><table>
+        <thead><tr><th>From</th><th>To</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr data-w="spk" tabindex="0"><td class="pin-name">Speaker red</td><td class="to">Amp +</td><td class="note" rowspan="2">Cut the 1.25 mm plug, strip, then screw or solder to the amp's output terminal</td></tr>
+          <tr data-w="spk" tabindex="0"><td class="pin-name">Speaker black</td><td class="to">Amp −</td></tr>
+          <tr data-w="board-gnd" tabindex="0"><td class="pin-name">Board GND</td><td class="to">GND rail</td><td class="note">J1, last pin next to 5V</td></tr>
+          <tr><td class="pin-name">BOOT</td><td class="to">onboard</td><td class="note">GPIO0, push-to-talk. No wiring.</td></tr>
+          <tr><td class="pin-name">RGB LED</td><td class="to">onboard</td><td class="note">GPIO48, status light</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="panel">
+      <h2>0.96" OLED screen</h2>
+      <p>I2C at 400 kHz, address 0x3C. The firmware looks for it at start-up and runs without it if it isn't there.</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>OLED pin</th><th>ESP32-S3</th><th>Wire</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr data-w="oled-vcc" tabindex="0"><td class="pin-name">VCC</td><td class="to">3V3</td><td><span class="wirecell"><span class="sw" style="background:var(--w-3v3)"></span>orange</span></td><td class="note">second 3V3 pin; 3.3 V keeps SDA/SCL safe for the S3</td></tr>
+          <tr data-w="oled-gnd" tabindex="0"><td class="pin-name">GND</td><td class="to">GND</td><td><span class="wirecell"><span class="sw" style="background:var(--w-gnd)"></span>black</span></td><td class="note">via GND rail</td></tr>
+          <tr data-w="oled-sda" tabindex="0"><td class="pin-name">SDA</td><td class="to">GPIO8</td><td><span class="wirecell"><span class="sw" style="background:var(--w-sda)"></span>pink/red</span></td><td class="note">I2C data</td></tr>
+          <tr data-w="oled-scl" tabindex="0"><td class="pin-name">SCL</td><td class="to">GPIO9</td><td><span class="wirecell"><span class="sw" style="background:var(--w-scl)"></span>green</span></td><td class="note">I2C clock</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="panel">
+      <h2>ESP32-S3 pins used</h2>
+      <p>All on the left header J1, plus two onboard parts. The screen uses GPIO8 and GPIO9. The pins below are the ones to stay away from on the N16R8.</p>
+      <div class="used" style="margin-bottom:12px">
+        <span class="chip on">3V3 ×2</span><span class="chip on">GPIO4</span><span class="chip on">GPIO5</span><span class="chip on">GPIO6</span><span class="chip on">GPIO7</span><span class="chip on">GPIO8</span><span class="chip on">GPIO9</span><span class="chip on">GPIO15</span><span class="chip on">GPIO16</span><span class="chip on">GPIO17</span><span class="chip on">5V</span><span class="chip on">GND</span><span class="chip">GPIO0 · BOOT</span><span class="chip">GPIO48 · LED</span>
+      </div>
+      <ul class="plain">
+        <li><code>GPIO35–37</code> are taken by the octal PSRAM.</li>
+        <li><code>GPIO19</code>/<code>20</code> are the native USB port.</li>
+        <li><code>GPIO3</code>, <code>45</code>, <code>46</code> are strapping pins.</li>
+        <li><code>TX</code>/<code>RX</code> (43/44) carry the serial log.</li>
+      </ul>
+    </section>
+  </div>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Build order</h2>
+      <ol class="steps">
+        <li>Solder header pins onto the INMP441 and MAX98357A if they came loose.</li>
+        <li>Plug both modules into the breadboard. The DevKitC-1 is wide, so it can stay off the board and connect with male-to-female DuPont wires.</li>
+        <li>Run one black wire from the board's <code>GND</code> to the breadboard's − rail, then the mic GND, mic L/R and amp GND to that rail.</li>
+        <li>Wire the mic: VDD to <code>3V3</code>, SCK/WS/SD to GPIO4/5/6.</li>
+        <li>Wire the amp: VIN to <code>5V</code>, DIN/BCLK/LRC/SD to GPIO7/15/16/17.</li>
+        <li>Attach the speaker to the amp's + and − terminal.</li>
+        <li>Check the 3V3 and 5V wires once more with the multimeter's continuity mode before plugging in USB.</li>
+      </ol>
+    </section>
+
+    <section class="panel">
+      <h2>Flash and run</h2>
+      <ol class="steps">
+        <li>In <code>src/voice_assistant/</code>, copy <code>secrets.example.h</code> to <code>secrets.h</code> and fill in Wi-Fi and your OpenRouter key.</li>
+        <li>Arduino IDE with the esp32 core 3.x. Board <code>ESP32S3 Dev Module</code>, PSRAM <code>OPI PSRAM</code>, Flash Size <code>16MB</code>.</li>
+        <li>Upload, then open the Serial Monitor at <code>115200</code>.</li>
+        <li>Hold BOOT, speak, let go. The reply plays and its text prints in the monitor.</li>
+        <li>Press BOOT during a reply to stop it.</li>
+      </ol>
+      <h2 style="margin-top:18px">Status light</h2>
+      <div class="leds">
+        <span class="led"><i style="background:transparent"></i>off: ready</span>
+        <span class="led"><i style="background:#1c7ed6"></i>blue: listening</span>
+        <span class="led"><i style="background:#f59f00"></i>yellow: thinking</span>
+        <span class="led"><i style="background:#2f9e44"></i>green: speaking</span>
+        <span class="led"><i style="background:#e03131"></i>red: error</span>
+        <span class="led"><i style="background:#ae3ec9"></i>purple blink: Wi-Fi</span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  // DevKitC-1 header order, top (antenna) to bottom (USB).
+  var J1 = ["3V3","3V3","RST","4","5","6","7","15","16","17","18","8","3","46","9","10","11","12","13","14","5V","GND"];
+  var J3 = ["GND","TX","RX","1","2","42","41","40","39","38","37","36","35","0","45","48","47","21","20","19","GND","GND"];
+  var used = { "J1:0": 1, "J1:1": 1, "J1:11": 1, "J1:14": 1, "J1:3": 1, "J1:4": 1, "J1:5": 1, "J1:6": 1, "J1:7": 1, "J1:8": 1, "J1:9": 1, "J1:20": 1, "J1:21": 1 };
+  var onboard = { "J3:13": 1, "J3:15": 1 };
+  var NS = "http://www.w3.org/2000/svg";
+  var g = document.getElementById("pins");
+  function el(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function header(list, name, x, labelX, anchor) {
+    list.forEach(function (label, i) {
+      var y = 110 + i * 20, key = name + ":" + i;
+      var cls = "pin" + (used[key] ? " pin-used" : "");
+      var p = el("rect", { x: x - 5, y: y - 5, width: 10, height: 10, rx: 2, "class": cls });
+      if (onboard[key]) { p.setAttribute("stroke", "var(--accent)"); p.setAttribute("stroke-width", "2"); }
+      g.appendChild(p);
+      var t = el("text", { x: labelX, y: y + 4, "font-size": 11, "text-anchor": anchor, "class": "t-pcb" });
+      if (used[key] || onboard[key]) t.setAttribute("font-weight", "700");
+      t.textContent = label;
+      g.appendChild(t);
+    });
+  }
+  header(J1, "J1", 615, 627, "start");
+  header(J3, "J3", 825, 813, "end");
+
+  // Hover / focus a row or a wire to trace it.
+  var svg = document.getElementById("wiring");
+  function focusOn(id) {
+    svg.classList.add("focusing");
+    svg.querySelectorAll("g[data-w]").forEach(function (n) { n.classList.toggle("on", n.dataset.w === id || n.dataset.w === "gnd-rail" && /gnd|lr/.test(id)); });
+    document.querySelectorAll("tr[data-w]").forEach(function (r) { r.classList.toggle("on", r.dataset.w === id); });
+  }
+  function clear() {
+    svg.classList.remove("focusing");
+    document.querySelectorAll(".on[data-w]").forEach(function (n) { n.classList.remove("on"); });
+  }
+  document.querySelectorAll("tr[data-w], g[data-w]").forEach(function (n) {
+    n.addEventListener("mouseenter", function () { focusOn(n.dataset.w); });
+    n.addEventListener("mouseleave", clear);
+    n.addEventListener("focus", function () { focusOn(n.dataset.w); });
+    n.addEventListener("blur", clear);
+  });
+})();
+</script>
